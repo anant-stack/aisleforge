@@ -124,6 +124,13 @@ function updateRenderBtn(){
 }
 
 /* ---------- voice (Gemini TTS, Charon, per beat for exact timing) ---------- */
+const voiceCache=new Map(); // narration text -> AudioBuffer (re-render/edit-back = no re-request)
+const sleep=ms=>new Promise(res=>setTimeout(res,ms));
+async function countdownWait(sec,why){
+  const d=document.createElement("div");logEl.appendChild(d);
+  for(let s=sec;s>0;s--){d.textContent=why+" "+s+" sec… (tab khula rakho)";logEl.scrollTop=logEl.scrollHeight;await sleep(1000);}
+  d.textContent=why+" ho gaya, dobara try kar raha hoon…";
+}
 function b64ToBuf(b64,rate){
   const bin=atob(b64),bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
@@ -138,25 +145,47 @@ async function ttsBeat(text,k){
     body:JSON.stringify({contents:[{parts:[{text:"Say in a deep dramatic documentary narrator voice, fast energetic pace, short pauses, like a viral YouTube narrator:\n"+text}]}],
       generationConfig:{responseModalities:["AUDIO"],
         speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:"Charon"}}}}})});
-  if(!r.ok)throw new Error("TTS "+r.status+": "+(await r.text()).slice(0,180));
+  if(!r.ok){const e=new Error("TTS "+r.status+": "+(await r.text()).slice(0,180));e.status=r.status;throw e;}
   const j=await r.json();
   const part=j.candidates[0].content.parts.find(p=>p.inlineData);
   if(!part)throw new Error("TTS audio nahi aaya");
   const rate=parseInt((part.inlineData.mimeType.match(/rate=(\d+)/)||[])[1]||"24000",10);
-  return b64ToBuf(part.inlineData.data,rate);
+  const buf=b64ToBuf(part.inlineData.data,rate);
+  voiceCache.set(text,buf);
+  return buf;
+}
+async function ttsBeatRetry(text,k,label){
+  if(voiceCache.has(text)){log(label+" cache se mil gaya, request nahi bheji.");return voiceCache.get(text);}
+  for(let attempt=0;;attempt++){
+    try{return await ttsBeat(text,k);}
+    catch(e){
+      if(e.status!==429||attempt>=3)throw e;
+      log(label+" par 429 quota limit aaya (retry "+(attempt+1)+"/3). Pehle wale beats safe hain, wahin se resume hoga.","e");
+      await countdownWait(65,"Quota reset ka wait:");
+    }
+  }
 }
 $("genVoice").onclick=async()=>{
   const k=keys();if(!k.gemini)return log("Gemini key chahiye voice ke liye.","e");
   step(2,"on");$("genVoice").disabled=true;
   try{
+    let madeRequest=false;
     for(let i=0;i<beats.length;i++){
-      if(beats[i].audio)continue;
+      if(beats[i].audio)continue; // resume: done beats dobara nahi bante
+      if(voiceCache.has(beats[i].narration)){beats[i].audio=voiceCache.get(beats[i].narration);log("Voice beat "+(i+1)+"/"+beats.length+" cache se.");continue;}
+      if(madeRequest)await countdownWait(8,"Agli voice request se pehle slow-down wait:"); // 429 se bachne ke liye gap
       log("Voice beat "+(i+1)+"/"+beats.length+"…");
-      beats[i].audio=await ttsBeat(beats[i].narration,k.gemini);
+      beats[i].audio=await ttsBeatRetry(beats[i].narration,k.gemini,"Voice beat "+(i+1)+"/"+beats.length);
+      madeRequest=true;renderBeats();$("genVoice").disabled=true;
     }
     const tot=beats.reduce((a,b)=>a+b.audio.duration,0);
     log("Voice ready. Total "+tot.toFixed(1)+" sec.","g");step(2,"done");renderBeats();
-  }catch(e){log("Voice error: "+e.message+" (free quota khatm ho sakta hai — kal ya kuch der baad try karo)","e");step(2,"");}
+  }catch(e){
+    const done=beats.filter(b=>b.audio).length;
+    if(e.status===429)log("Voice ruk gayi: free quota khatm ho gaya hai ("+done+"/"+beats.length+" beats ban chuke hain, safe hain). Kal try karo ya nayi Gemini key banao (aistudio.google.com/apikey), phir Voice button dobara dabao — wahin se resume hoga, shuru se nahi.","e");
+    else log("Voice error: "+e.message+" ("+done+"/"+beats.length+" beats safe hain — Voice button dobara dabane par wahin se resume hoga)","e");
+    step(2,"");renderBeats();
+  }
   $("genVoice").disabled=false;updateRenderBtn();
 };
 $("previewBtn").onclick=()=>{
