@@ -8,16 +8,16 @@ let beats=[];    // {narration,onScreen,query,bigNumber,sfx,audio:AudioBuffer,me
 let title="",thumbText="",cta="";
 let actx=null,outBlob=null,outExt="webm";
 function AC(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();return actx;}
-const keys=()=>({gemini:$("kGemini").value.trim(),pexels:$("kPexels").value.trim(),pixabay:$("kPixabay").value.trim()});
+const keys=()=>({gemini:$("kGemini").value.trim(),unsplash:$("kUnsplash").value.trim()});
 
 /* ---------- keys ---------- */
 function loadKeys(){try{const k=JSON.parse(localStorage.getItem("eaf_keys")||"{}");
-  $("kGemini").value=k.gemini||"";$("kPexels").value=k.pexels||"";$("kPixabay").value=k.pixabay||"";}catch(e){}
+  $("kGemini").value=k.gemini||"";$("kUnsplash").value=k.unsplash||"";}catch(e){}
   keyPill();}
-function keyPill(){const k=keys();const n=[k.gemini,k.pexels,k.pixabay].filter(Boolean).length;
-  $("keyPill").textContent="keys: "+n+"/3 set";$("keyPill").className="pill"+(n?" ok":"");}
+function keyPill(){const k=keys();const n=[k.gemini,k.unsplash].filter(Boolean).length;
+  $("keyPill").textContent="keys: "+n+"/2 set";$("keyPill").className="pill"+(n?" ok":"");}
 $("saveKeys").onclick=()=>{localStorage.setItem("eaf_keys",JSON.stringify(keys()));keyPill();log("Keys saved in this browser only.","g");};
-$("clearKeys").onclick=()=>{localStorage.removeItem("eaf_keys");$("kGemini").value=$("kPexels").value=$("kPixabay").value="";keyPill();log("Keys cleared.");};
+$("clearKeys").onclick=()=>{localStorage.removeItem("eaf_keys");$("kGemini").value=$("kUnsplash").value="";keyPill();log("Keys cleared.");};
 loadKeys();
 
 /* ---------- mode ---------- */
@@ -48,7 +48,7 @@ async function genScript(){
   const prompt=RULES+"\n\nTopic: "+topic+($("extra").value.trim()?"\nExtra: "+$("extra").value.trim():"")+
    "\nFormat: "+spec+
    `\nReturn ONLY valid JSON, no markdown, shape:
-{"title":"searchable curiosity title with brand + fatal number","thumbnailText":"MAX 3 WORDS, different from title","cta":"closing line","beats":[{"narration":"spoken words","onScreen":"short label shown on screen","stockQuery":"2-4 word Pexels search, generic visual e.g. empty restaurant night","bigNumber":"optional like -$76M or 700 or empty string","sfx":"none|ting|notification|impact"}]}
+{"title":"searchable curiosity title with brand + fatal number","thumbnailText":"MAX 3 WORDS, different from title","cta":"closing line","beats":[{"narration":"spoken words","onScreen":"short label shown on screen","stockQuery":"2-4 word Unsplash search, generic visual e.g. empty restaurant night","bigNumber":"optional like -$76M or 700 or empty string","sfx":"none|ting|notification|impact"}]}
 Use sfx ting when money is counted/paid, notification for breaking-news moments, impact for shocking reveals. Max 4 sfx total.`;
   try{
     log("Gemini se script likhwa raha hoon…");
@@ -165,30 +165,19 @@ $("previewBtn").onclick=()=>{
   log("Voice preview chal raha hai…");
 };
 
-/* ---------- stock (Pexels -> Pixabay -> Openverse -> Wikimedia -> gradient; last two need no key) ---------- */
-async function pexelsVideo(q,k,orient){
-  const r=await fetch("https://api.pexels.com/videos/search?per_page=4&orientation="+orient+"&query="+encodeURIComponent(q),
-    {headers:{Authorization:k}});
-  if(!r.ok)throw new Error("Pexels "+r.status);
-  const j=await r.json();if(!j.videos||!j.videos.length)return null;
-  const v=j.videos[Math.floor(Math.random()*Math.min(3,j.videos.length))];
-  const files=v.video_files.filter(f=>f.width<=1920).sort((a,b)=>b.width-a.width);
-  return (files[0]||v.video_files[0]).link;
+/* ---------- stock (Unsplash -> Openverse -> Wikimedia -> gradient; last two need no key) ---------- */
+async function unsplashImages(q,k,orient){
+  const r=await fetch("https://api.unsplash.com/search/photos?query="+encodeURIComponent(q)+
+    "&per_page=10&orientation="+orient,
+    {headers:{Authorization:"Client-ID "+k}});
+  if(!r.ok)throw new Error("Unsplash "+r.status);
+  const j=await r.json();
+  return (j.results||[]).map(x=>{
+    const u=x.urls&&(x.urls.raw||x.urls.regular);
+    if(!u)return null;
+    return u+(u.includes("?")?"&":"?")+"w=1920&fit=max&fm=jpg&q=85";
+  }).filter(Boolean).slice(0,5);
 }
-async function pexelsPhoto(q,k,orient){
-  const r=await fetch("https://api.pexels.com/v1/search?per_page=4&orientation="+orient+"&query="+encodeURIComponent(q),
-    {headers:{Authorization:k}});
-  if(!r.ok)throw new Error("Pexels "+r.status);
-  const j=await r.json();if(!j.photos||!j.photos.length)return null;
-  return j.photos[0].src.large2x||j.photos[0].src.large;
-}
-async function pixabayVideo(q,k){
-  const r=await fetch("https://pixabay.com/api/videos/?per_page=4&key="+encodeURIComponent(k)+"&q="+encodeURIComponent(q));
-  if(!r.ok)throw new Error("Pixabay "+r.status);
-  const j=await r.json();if(!j.hits||!j.hits.length)return null;
-  const v=j.hits[0].videos;return (v.medium||v.small||v.large).url;
-}
-
 async function fetchRetry(u){let r=await fetch(u);
   if(r.status===429){await new Promise(res=>setTimeout(res,4000));r=await fetch(u);}return r;}
 async function openverseImages(q,orient){
@@ -228,14 +217,13 @@ function loadMedia(url,type){
 }
 $("genStock").onclick=async()=>{
   const k=keys(),orient=mode==="long"?"landscape":"portrait";
-  if(!k.pexels&&!k.pixabay)log("Pexels/Pixabay key nahi hai — free no-key stock (Openverse + Wikimedia) use hoga.","g");
+  if(!k.unsplash)log("Unsplash key nahi hai — free no-key stock (Openverse + Wikimedia) use hoga.","g");
   step(3,"on");$("genStock").disabled=true;
   for(let i=0;i<beats.length;i++){
     const q=beats[i].query||title;let done=false;
     log("Stock beat "+(i+1)+": "+q);
     const tries=[];
-    if(k.pexels)tries.push(["Pexels video",async()=>{const u=await pexelsVideo(q,k.pexels,orient);return u?[u]:[];},"video"]);
-    if(k.pixabay)tries.push(["Pixabay video",async()=>{const u=await pixabayVideo(q,k.pixabay);return u?[u]:[];},"video"]);
+    if(k.unsplash)tries.push(["Unsplash image",()=>unsplashImages(q,k.unsplash,orient),"image"]);
     tries.push(["Openverse image",()=>openverseImages(q,orient),"image"]);
     tries.push(["Wikimedia image",()=>wikimediaImages(q,orient),"image"]);
     for(const [name,fn,type] of tries){
