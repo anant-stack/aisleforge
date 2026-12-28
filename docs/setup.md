@@ -1,21 +1,35 @@
 # Setup Guide
 
-## Laptop par chalana
-1. Repo folder download/clone karo.
-2. `index.html` double-click → Chrome me khulegi.
-3. API fail ho toh folder me terminal: `python -m http.server 8000`
-   phir `http://localhost:8000` kholo.
+## Run it on your laptop
 
-## Free API keys (~5 minute, card nahi lagta)
-1. **Gemini** (script + Charon voice): https://aistudio.google.com/apikey
-2. **Unsplash** (premium stock photos): https://unsplash.com/developers → New Application → Access Key. Internet Archive video clips + Openverse/Wikimedia images bina kisi key ke chalte hain.
+1. Download or clone this repository.
+2. Double-click `index.html` — it opens in Chrome.
+3. If API calls fail from a `file://` page, run this in the folder and open `http://localhost:8000`:
 
-App ke Settings me paste karke Save karo. Keys sirf localStorage me rehti hain.
-
-## GitHub par push + launch (apne account se)
 ```
-git remote add origin https://github.com/<tumhara-username>/aisleforge.git
-git push -u origin main
+python -m http.server 8000
 ```
-Phir GitHub repo → Settings → Pages → Branch: main → Save.
-Site `https://<username>.github.io/aisleforge/` par live ho jayegi.
+
+## Free API keys (about 5 minutes, no card)
+
+1. **Gemini** (required — script + Charon voice): https://aistudio.google.com/apikey
+2. **Unsplash** (optional — premium stock photos): https://unsplash.com/developers → New Application → copy the Access Key.
+
+Internet Archive video clips and Openverse / Wikimedia images work with no key at all, so the app renders even before you add an Unsplash key.
+
+Paste the keys into **Settings** in the app and click **Save keys**. Keys are stored only in your browser's localStorage — never uploaded, never in the code.
+
+## Make a video
+
+1. Enter a topic, for example `Saks Global — bankrupt 12 months after a $2.7 billion merger`.
+2. Pick **Long 16:9** or **Short 9:16**.
+3. Click **🚀 Generate Video** once. Script, stock, voice and render run automatically.
+4. Keep the tab open until the render finishes, then click **Download video**.
+
+If a quota limit stops the voice step, click **Generate Video** again later — finished beats are kept and it resumes where it stopped.
+
+## Publish on GitHub Pages
+
+Push this repository to GitHub, then open **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)` → Save**.
+
+The site goes live at `https://<your-username>.github.io/aisleforge/`.

@@ -1,68 +1,50 @@
-# Empty Aisle — Video Factory
+# AisleForge
 
-Tumhari apni free video pipeline. Topic dalo → script → Charon voice → stock clips/photos → render → download.
-Koi server nahi, koi cost nahi, Muse ki usage zero (app ek baar ban gayi, ab tum khud chalao).
+One-click video factory for the **Empty Aisle** YouTube channel (famous business collapses, simple English, USA audience).
 
-## Chalana kaise hai (laptop par)
+Enter a topic, click **Generate Video**, and AisleForge does everything: writes a retention-first script, fetches stock media, generates the Charon voice, and renders the final video for download. No server, no cost, no manual steps.
 
-Sabse easy: `index.html` par double-click karo, Chrome me khul jayegi.
+**Live:** https://anant-stack.github.io/aisleforge/
 
-Agar API calls fail hon (browser file:// par kabhi rokta hai), toh folder me terminal kholo:
+## How to use
 
-```
-python -m http.server 8000
-```
+1. Open the app (the live link above, or double-click `index.html` in Chrome).
+2. In **Settings**, paste your free **Gemini API key** (required) and, optionally, an **Unsplash Access Key** for premium stock photos. Click **Save keys**. Keys stay in your browser's localStorage only.
+3. Enter a topic, pick **Long 16:9 (4–6 min)** or **Short 9:16 (~55 sec)**.
+4. Click **🚀 Generate Video** and keep the tab open. The four steps run automatically:
+   - **Script** — Gemini writes hook-first beats (model fallback: `gemini-3.5-flash-lite` → `gemini-2.5-flash-lite` → `gemini-flash-latest`).
+   - **Stock** — Internet Archive video clips → Unsplash photos → Openverse images → Wikimedia images → gradient scene. Archive, Openverse and Wikimedia need no key.
+   - **Voice** — Gemini TTS, Charon voice, one request per beat with an 8-second gap, automatic 65-second wait and retry on quota limits (429), plus caching and resume.
+   - **Render** — Canvas + MediaRecorder at 1920×1080 or 1080×1920, word-highlight captions, animated counters, sound effects, background music, progress bar.
+5. Click **Download video** (MP4 when the browser supports it, otherwise WebM — YouTube and Instagram accept both).
 
-Phir browser me `http://localhost:8000` kholo. (Python na ho toh VS Code ka "Live Server" extension bhi chalega.)
+Rendering is real time: a 5 minute video takes about 5 minutes. Keep the tab open and do not let the laptop sleep.
 
-## Free API keys (ek baar, ~5 minute)
+## Free API keys (about 5 minutes, no card)
 
-Dono keys free hain, card nahi lagta:
-
-1. **Gemini** (script + Charon voice) — https://aistudio.google.com/apikey → "Create API key"
-2. **Unsplash** (premium stock photos) — https://unsplash.com/developers → "New Application" banao → "Access Key" copy karo
-
-App ke Settings me dono paste karke **Save keys** dabao.
-Keys sirf tumhare browser ke localStorage me rehti hain — code me nahi, kahin upload nahi.
-Ye file kisi ko bhejni ho toh pehle app me **Clear** dabana.
-
-## Video banana
-
-1. Topic likho (e.g. `Joann — 800 stores closed in one year`), format chuno: Long 16:9 (4–6 min) ya Short 9:16 (~55 sec).
-2. **Generate script** — yt-script/yt-retention ke rules prompt me embedded hain: pehle 15 sec hook, beech me re-hooks, end me payoff, ek hi CTA. Shorts me CTA platform-neutral hai (follow + comment, subscribe nahi, naam nahi).
-3. Beats check/edit karo — narration, stock search words, bada number, sound (ting/notification/impact).
-4. **Charon voice** — har beat alag generate hota hai taaki captions exact sync hon.
-5. **Fetch stock** — Internet Archive video (no key) → Unsplash image → Openverse image → Wikimedia image → gradient scene. Unsplash key na ho toh bhi chalega (Archive/Openverse/Wikimedia free, no key). Archive clips purane/mixed quality ho sakte hain.
-6. **Render** — real-time hota hai (5 min video ≈ 5 min render). Tab khula rakho, laptop sleep off rakho.
-7. **Download** — MP4 supported browser me MP4, warna WebM (YouTube/Instagram dono lete hain).
-
-Bina keys ke dekhna ho toh **Demo** button dabao — Party City Short ka ready script load ho jayega.
-Apni script hai toh paste kar do, har paragraph ek beat banega.
+1. **Gemini** (script + Charon voice): https://aistudio.google.com/apikey
+2. **Unsplash** (optional, premium stock photos): https://unsplash.com/developers → New Application → copy the Access Key.
 
 ## Honest limits
 
-- **Free AI video generation bina watermark ke exist nahi karta** (na OpenRouter par, na kahin aur — ye pehle research me confirm ho chuka hai). Isliye app stock clips/photos (Archive/Unsplash/Openverse/Wikimedia) + motion graphics use karti hai, bilkul bade faceless channels ki tarah. Baad me paise lagao toh yahi app me paid video model jod sakte hain.
-- **Free quotas:** Gemini free tier ki daily limit hai. Ek long video ≈ 16–20 voice requests + 1 script. Limit khatm ho toh agle din ya kuch ghante baad. Unsplash free (demo) key ki limit 50 requests/hour hai, normal use me khatm nahi hoti.
-- **Facts:** AI script ke numbers publish se pehle khud verify karo. Prompt me "number invent mat karo" likha hai, phir bhi check tumhari zimmedari hai.
-- **Stock match:** Har clip exact topic ka nahi hoga. Beat ka stock search badal kar dobara fetch karo jab tak sahi na lage.
-- **Render quality:** 1920×1080 (long) / 1080×1920 (short), 30fps, 12 Mbps. Source photos 1920px wide hain isliye 1440p ka fayda nahi.
+- **Free AI video generation without a watermark does not exist.** AisleForge uses real stock clips/photos plus motion graphics, like large faceless channels.
+- **Free quotas:** Gemini's free tier has daily limits. One long video is about 16–20 voice requests plus 1 script request. If the quota runs out, try again tomorrow or create a new Gemini key — finished beats are kept and the run resumes. Unsplash free apps allow 50 requests per hour.
+- **Check the facts:** verify AI-written numbers before publishing.
+- **Stock relevance:** not every clip matches the topic exactly; Archive clips can be old or mixed quality.
 
-## Repo structure
+## Project structure
 
 ```
-aisleforge/
-├── index.html        # App entry (premium glass UI)
-├── css/styles.css    # Glassmorphism + animations
-├── js/app.js         # Pipeline: script → voice → stock → render
-├── docs/setup.md     # Keys + laptop setup guide
-├── README.md
-├── LICENSE           # MIT
-└── .gitignore
+index.html      the whole interface (one screen, one button)
+css/styles.css  premium dark glass styling
+js/app.js       the full pipeline: script, stock, voice, render
+docs/setup.md   setup and launch guide
 ```
 
-## Launch karna ho toh
+## Launching your own copy
 
-Ye static site hai — GitHub Pages / Netlify / Vercel par free launch ho jayegi
-(repo push karke Pages on karna hoga, apne GitHub account se).
-Dhyaan rahe: launch par har user apni khud ki free API keys dalega,
-keys browser ke localStorage me hi rehti hain.
+This is a static site. Push it to GitHub and enable **Settings → Pages → Deploy from a branch → main / root**, or drop the folder on Netlify / Vercel. Every visitor uses their own free API keys, stored only in their browser.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
