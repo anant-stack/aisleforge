@@ -1,5 +1,5 @@
 "use strict";
-/* AisleForge v3 — one-click video factory. Pure English UI. */
+/* AisleForge v4 — one-click video factory. Pure English UI. */
 const $=id=>document.getElementById(id);
 const logEl=$("log");
 function log(m,cls){const d=document.createElement("div");if(cls)d.className=cls;d.textContent=m;logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;}
@@ -50,7 +50,7 @@ async function genScript(){
   const prompt=RULES+"\n\nTopic: "+topic+($("extra").value.trim()?"\nExtra: "+$("extra").value.trim():"")+
    "\nFormat: "+spec+
    `\nReturn ONLY valid JSON, no markdown, shape:
-{"title":"searchable curiosity title with brand + fatal number","thumbnailText":"MAX 3 WORDS, different from title","beats":[{"narration":"spoken words","onScreen":"short label shown on screen","stockQuery":"2-4 word stock search, generic visual e.g. empty restaurant night","bigNumber":"optional like -$76M or 700 or empty string","sfx":"none|ting|notification|impact"}]}
+{"title":"searchable curiosity title with brand + fatal number","thumbnailText":"MAX 3 WORDS, different from title","beats":[{"narration":"spoken words","onScreen":"short label shown on screen","stockQuery":"2-4 word stock search, NO brand or company names, one concrete visual scene e.g. empty restaurant night, closed store sign, counting cash register","bigNumber":"optional like -$76M or 700 or empty string","sfx":"none|ting|notification|impact"}]}
 Use sfx ting when money is counted/paid, notification for breaking-news moments, impact for shocking reveals. Max 4 sfx total.`;
   log("Writing the script with Gemini...");
   const models=["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-flash-latest"];
@@ -82,12 +82,36 @@ Use sfx ting when money is counted/paid, notification for breaking-news moments,
 /* ---------- step 2: stock (Archive video -> Unsplash -> Openverse -> Wikimedia -> gradient) ---------- */
 async function fetchRetry(u){let r=await fetch(u);
   if(r.status===429){await sleep(4000);r=await fetch(u);}return r;}
+const STOP=new Set("the a an and or of to in on for with without at by from is are was were be been it its this that these those why how what when who company companies business brand brands collapse collapsed bankruptcy bankrupt failed failure died death story history america american usa".split(" "));
+function cleanQuery(q){
+  const words=String(q||"").toLowerCase().replace(/[^a-z\s]/g," ").split(/\s+/)
+    .filter(w=>w.length>2&&!STOP.has(w));
+  return [...new Set(words)].slice(0,4).join(" ")||"empty city street";
+}
+function queryVariants(q){
+  const c=cleanQuery(q),w=c.split(" "),out=[c];
+  if(w.length>2)out.push(w.slice(0,2).join(" "));
+  const fallbacks=[[/restaurant|food|kitchen|dining|shrimp|seafood/,"empty restaurant interior"],
+    [/store|mall|shop|retail|clothing|fashion|shelf|aisle/,"empty clothing store"],
+    [/money|cash|debt|bank|loan|finance|chart|invoice/,"counting cash money"],
+    [/city|street|building|office|skyscraper/,"city street dusk"],
+    [/sign|closed|door|window/,"closed sign door"],
+    [/people|crowd|customer|worker/,"busy city crowd"]];
+  for(const [re,f] of fallbacks)if(re.test(c)&&!out.includes(f))out.push(f);
+  if(!out.includes("empty city street"))out.push("empty city street");
+  return out;
+}
+function aspectScore(w,h,orient){
+  if(!w||!h)return 0;
+  const r=w/h,target=orient==="landscape"?16/9:9/16;
+  return -Math.abs(Math.log(r/target));
+}
 async function archiveVideos(q){
   const u="https://archive.org/advancedsearch.php?q="+encodeURIComponent(q+" AND mediatype:movies")+
-    "&fl%5B%5D=identifier&rows=10&output=json";
+    "&fl%5B%5D=identifier&rows=20&output=json";
   const r=await fetchRetry(u);
   if(!r.ok)throw new Error("Archive "+r.status);
-  const j=await r.json(),docs=((j.response||{}).docs||[]).filter(d=>d.identifier).slice(0,5);
+  const j=await r.json(),docs=((j.response||{}).docs||[]).filter(d=>d.identifier).slice(0,8);
   const out=[];
   for(const d of docs){
     try{
@@ -96,8 +120,13 @@ async function archiveVideos(q){
       const mj=await mr.json();
       const files=(mj.files||[]).filter(f=>/\.mp4$/i.test(f.name||""))
         .map(f=>({name:f.name,size:parseInt(f.size)||0,len:parseFloat(f.length)||0}))
-        .filter(f=>f.size>200000&&f.size<120000000)
-        .sort((a,b)=>{const score=f=>(f.len&&f.len>180?1e12:0)+Math.abs(f.size-8000000);return score(a)-score(b);});
+        .filter(f=>f.size>400000&&f.size<80000000)
+        .sort((a,b)=>{const score=f=>{
+          let v=Math.abs(f.size-6000000);
+          if(f.len>90)v+=1e12; else if(f.len>60)v+=1e10; else if(f.len&&f.len<4)v+=1e9;
+          if(/1080|720/.test(f.name))v-=2e6;
+          if(/240|360|480|sample|thumb|preview/i.test(f.name))v+=5e9;
+          return v;};return score(a)-score(b);});
       if(files.length)out.push("https://archive.org/download/"+encodeURIComponent(d.identifier)+"/"+
         files[0].name.split("/").map(encodeURIComponent).join("/"));
     }catch(e){/* skip candidate */}
@@ -107,34 +136,35 @@ async function archiveVideos(q){
 }
 async function unsplashImages(q,k,orient){
   const r=await fetch("https://api.unsplash.com/search/photos?query="+encodeURIComponent(q)+
-    "&per_page=10&orientation="+orient,{headers:{Authorization:"Client-ID "+k}});
+    "&per_page=20&orientation="+orient+"&content_filter=high",{headers:{Authorization:"Client-ID "+k}});
   if(!r.ok)throw new Error("Unsplash "+r.status);
   const j=await r.json();
-  return (j.results||[]).map(x=>{
-    const u=x.urls&&(x.urls.raw||x.urls.regular);
-    return u?u+(u.includes("?")?"&":"?")+"w=1920&fit=max&fm=jpg&q=85":null;
-  }).filter(Boolean).slice(0,5);
+  return (j.results||[]).filter(x=>(x.width||0)>=1200&&(x.height||0)>=800)
+    .sort((a,b)=>(aspectScore(b.width,b.height,orient)-aspectScore(a.width,a.height,orient))||((b.width*b.height)-(a.width*a.height)))
+    .map(x=>{const u=x.urls&&(x.urls.raw||x.urls.regular);
+      if(!u)return null;
+      const size=orient==="portrait"?"h=1920&w=1080&fit=crop":"w=1920&h=1080&fit=crop";
+      return u+(u.includes("?")?"&":"?")+size+"&fm=jpg&q=85";})
+    .filter(Boolean).slice(0,5);
 }
 async function openverseImages(q,orient){
   const r=await fetchRetry("https://api.openverse.org/v1/images/?q="+encodeURIComponent(q)+
-    "&license_type=commercial&size=large&page_size=10");
+    "&license_type=commercial&size=large&page_size=20");
   if(!r.ok)throw new Error("Openverse "+r.status);
   const j=await r.json();
-  return (j.results||[]).filter(x=>x.url&&(x.width||0)>=800)
-    .sort((a,b)=>{const ok=x=>orient==="landscape"?(x.width>=x.height):(x.height>=x.width);
-      return (ok(b)-ok(a))||((b.width||0)-(a.width||0));})
+  return (j.results||[]).filter(x=>x.url&&(x.width||0)>=1200&&(x.height||0)>=700)
+    .sort((a,b)=>(aspectScore(b.width,b.height,orient)-aspectScore(a.width,a.height,orient))||((b.width||0)-(a.width||0)))
     .map(x=>x.url).slice(0,5);
 }
 async function wikimediaImages(q,orient){
-  const u="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=10"+
+  const u="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20"+
     "&gsrsearch="+encodeURIComponent(q+" filetype:bitmap")+
     "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json&origin=*";
   const r=await fetchRetry(u);
   if(!r.ok)throw new Error("Wikimedia "+r.status);
   const j=await r.json(),pages=Object.values((j.query||{}).pages||{});
-  return pages.map(pg=>(pg.imageinfo||[])[0]).filter(x=>x&&/image\/(jpeg|png)/.test(x.mime||"")&&(x.width||0)>=800)
-    .sort((a,b)=>{const ok=x=>orient==="landscape"?(x.width>=x.height):(x.height>=x.width);
-      return (ok(b)-ok(a))||((b.width||0)-(a.width||0));})
+  return pages.map(pg=>(pg.imageinfo||[])[0]).filter(x=>x&&/image\/(jpeg|png)/.test(x.mime||"")&&(x.width||0)>=1200&&(x.height||0)>=700)
+    .sort((a,b)=>(aspectScore(b.width,b.height,orient)-aspectScore(a.width,a.height,orient))||((b.width||0)-(a.width||0)))
     .map(x=>x.thumburl||x.url).slice(0,5);
 }
 function loadMedia(url,type){
@@ -142,33 +172,37 @@ function loadMedia(url,type){
     if(type==="video"){
       const v=document.createElement("video");
       v.crossOrigin="anonymous";v.muted=true;v.loop=true;v.playsInline=true;v.preload="auto";
-      v.oncanplaythrough=()=>res({type,el:v});v.onerror=()=>rej(new Error("video load failed"));
-      v.src=url;setTimeout(()=>{if(v.readyState>=2)res({type,el:v});else{v.removeAttribute("src");rej(new Error("video load timeout"));}},8000);
+      v.oncanplaythrough=()=>{(v.videoWidth||0)>=640?res({type,el:v}):rej(new Error("video too small"));};v.onerror=()=>rej(new Error("video load failed"));
+      v.src=url;setTimeout(()=>{if(v.readyState>=2&&(v.videoWidth||0)>=640)res({type,el:v});else{v.removeAttribute("src");rej(new Error("video load timeout"));}},8000);
     }else{
       const im=new Image();im.crossOrigin="anonymous";
-      im.onload=()=>res({type,el:im});im.onerror=()=>rej(new Error("image load failed"));im.src=url;
+      im.onload=()=>{(im.naturalWidth>=1000&&im.naturalHeight>=600)?res({type,el:im}):rej(new Error("image too small"));};im.onerror=()=>rej(new Error("image load failed"));im.src=url;
     }
   });
 }
 async function genStock(){
-  const k=keys(),orient=mode==="long"?"landscape":"portrait";
+  const k=keys(),orient=mode==="long"?"landscape":"portrait",used=new Set();
   if(!k.unsplash)log("No Unsplash key — using free no-key stock (Archive video + Openverse + Wikimedia).");
   step(2,"on");
   for(let i=0;i<beats.length;i++){
-    const q=beats[i].query||title;let done=false;
-    log("Stock beat "+(i+1)+"/"+beats.length+": "+q);
-    const tries=[["Archive video",()=>archiveVideos(q),"video"]];
-    if(k.unsplash)tries.push(["Unsplash image",()=>unsplashImages(q,k.unsplash,orient),"image"]);
-    tries.push(["Openverse image",()=>openverseImages(q,orient),"image"]);
-    tries.push(["Wikimedia image",()=>wikimediaImages(q,orient),"image"]);
-    for(const [name,fn,type] of tries){
+    const variants=queryVariants(beats[i].query||title);let done=false;
+    log("Stock beat "+(i+1)+"/"+beats.length+": "+variants[0]);
+    for(const q of variants){
       if(done)break;
-      try{
-        for(const u of await fn()){
-          try{beats[i].media=await loadMedia(u,type);done=true;log("  beat "+(i+1)+": "+name);break;}
-          catch(e){/* load failed: next candidate */}
-        }
-      }catch(e){log("  beat "+(i+1)+" "+name+" failed: "+e.message,"e");}
+      const tries=[["Archive video",()=>archiveVideos(q),"video"]];
+      if(k.unsplash)tries.push(["Unsplash image",()=>unsplashImages(q,k.unsplash,orient),"image"]);
+      tries.push(["Openverse image",()=>openverseImages(q,orient),"image"]);
+      tries.push(["Wikimedia image",()=>wikimediaImages(q,orient),"image"]);
+      for(const [name,fn,type] of tries){
+        if(done)break;
+        try{
+          for(const u of await fn()){
+            if(used.has(u))continue;
+            try{beats[i].media=await loadMedia(u,type);used.add(u);done=true;log("  beat "+(i+1)+": "+name+" ("+q+")");break;}
+            catch(e){/* load failed / too small: next candidate */}
+          }
+        }catch(e){log("  beat "+(i+1)+" "+name+" failed: "+e.message,"e");}
+      }
     }
     if(!done){beats[i].media=null;log("  beat "+(i+1)+": no stock found, using a gradient scene.");}
   }
@@ -329,7 +363,7 @@ function drawBeat(ctx,W,H,i,localT,beatDur,globalP){
   if(b.bigNumber){
     const cp=Math.min(1,localT/1.25);
     const scale=0.7+0.3*(1-Math.pow(1-cp,3));
-    ctx.save();ctx.translate(W/2,H*0.40);ctx.scale(scale,scale);
+    ctx.save();ctx.translate(W/2,mode==="short"?H*0.34:H*0.40);ctx.scale(scale,scale);
     ctx.textAlign="center";ctx.font=`900 ${170*u+40}px Inter,system-ui,sans-serif`;
     ctx.lineWidth=14*u+4;ctx.strokeStyle="rgba(0,0,0,.85)";
     const txt=counterText(b.bigNumber,cp);
@@ -353,7 +387,10 @@ function drawBeat(ctx,W,H,i,localT,beatDur,globalP){
   const words=b.narration.split(/\s+/);
   ctx.font=`800 ${52*u+16}px Inter,system-ui,sans-serif`;
   const lines=wrap(ctx,b.narration,W*0.88),lh=66*u+20;
-  let y=H-70*u-30-(lines.length-1)*lh,wi=0;
+  // Safe zone: Shorts captions end above the bottom 28% (channel name /
+  // title / description UI); long videos above the bottom 12%.
+  const captionBottom=H*(mode==="short"?0.72:0.88);
+  let y=captionBottom-(lines.length-1)*lh,wi=0;
   const spoken=Math.floor(p*words.length);
   lines.forEach(line=>{
     const lw=line.split(/\s+/);let x=W/2-ctx.measureText(line).width/2;
