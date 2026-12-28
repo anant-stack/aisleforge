@@ -92,7 +92,7 @@ $("demoBtn").onclick=()=>{
    ["Want the full detailed video? Comment below, and follow for more.","COMMENT BELOW","city night lights","","none"]];
   beats=d.map(x=>({narration:x[0],onScreen:x[1],query:x[2],bigNumber:x[3],sfx:x[4],audio:null,media:null}));
   if(mode==="long")setMode("short");
-  renderBeats();step(1,"done");log("Demo script loaded (Party City Short). Voice ke liye Gemini key, stock ke liye Pexels key chahiye.","g");
+  renderBeats();step(1,"done");log("Demo script loaded (Party City Short). Voice ke liye Gemini key chahiye; stock bina key ke bhi chalega.","g");
 };
 
 function renderBeats(){
@@ -165,7 +165,7 @@ $("previewBtn").onclick=()=>{
   log("Voice preview chal raha hai…");
 };
 
-/* ---------- stock (Pexels -> Pixabay -> gradient) ---------- */
+/* ---------- stock (Pexels -> Pixabay -> Openverse -> Wikimedia -> gradient; last two need no key) ---------- */
 async function pexelsVideo(q,k,orient){
   const r=await fetch("https://api.pexels.com/videos/search?per_page=4&orientation="+orient+"&query="+encodeURIComponent(q),
     {headers:{Authorization:k}});
@@ -188,6 +188,31 @@ async function pixabayVideo(q,k){
   const j=await r.json();if(!j.hits||!j.hits.length)return null;
   const v=j.hits[0].videos;return (v.medium||v.small||v.large).url;
 }
+
+async function fetchRetry(u){let r=await fetch(u);
+  if(r.status===429){await new Promise(res=>setTimeout(res,4000));r=await fetch(u);}return r;}
+async function openverseImages(q,orient){
+  const r=await fetchRetry("https://api.openverse.org/v1/images/?q="+encodeURIComponent(q)+
+    "&license_type=commercial&size=large&page_size=10");
+  if(!r.ok)throw new Error("Openverse "+r.status);
+  const j=await r.json();
+  return (j.results||[]).filter(x=>x.url&&(x.width||0)>=800)
+    .sort((a,b)=>{const ok=x=>orient==="landscape"?(x.width>=x.height):(x.height>=x.width);
+      return (ok(b)-ok(a))||((b.width||0)-(a.width||0));})
+    .map(x=>x.url).slice(0,5);
+}
+async function wikimediaImages(q,orient){
+  const u="https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=10"+
+    "&gsrsearch="+encodeURIComponent(q+" filetype:bitmap")+
+    "&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1920&format=json&origin=*";
+  const r=await fetchRetry(u);
+  if(!r.ok)throw new Error("Wikimedia "+r.status);
+  const j=await r.json(),pages=Object.values((j.query||{}).pages||{});
+  return pages.map(pg=>(pg.imageinfo||[])[0]).filter(x=>x&&/image\/(jpeg|png)/.test(x.mime||"")&&(x.width||0)>=800)
+    .sort((a,b)=>{const ok=x=>orient==="landscape"?(x.width>=x.height):(x.height>=x.width);
+      return (ok(b)-ok(a))||((b.width||0)-(a.width||0));})
+    .map(x=>x.thumburl||x.url).slice(0,5);
+}
 function loadMedia(url,type){
   return new Promise((res,rej)=>{
     if(type==="video"){
@@ -203,19 +228,25 @@ function loadMedia(url,type){
 }
 $("genStock").onclick=async()=>{
   const k=keys(),orient=mode==="long"?"landscape":"portrait";
-  if(!k.pexels&&!k.pixabay)return log("Pexels ya Pixabay key chahiye stock ke liye.","e");
+  if(!k.pexels&&!k.pixabay)log("Pexels/Pixabay key nahi hai — free no-key stock (Openverse + Wikimedia) use hoga.","g");
   step(3,"on");$("genStock").disabled=true;
   for(let i=0;i<beats.length;i++){
     const q=beats[i].query||title;let done=false;
     log("Stock beat "+(i+1)+": "+q);
-    try{
-      if(k.pexels){const u=await pexelsVideo(q,k.pexels,orient);
-        if(u){beats[i].media=await loadMedia(u,"video");done=true;}}
-      if(!done&&k.pixabay){const u=await pixabayVideo(q,k.pixabay);
-        if(u){beats[i].media=await loadMedia(u,"video");done=true;}}
-      if(!done&&k.pexels){const u=await pexelsPhoto(q,k.pexels,orient);
-        if(u){beats[i].media=await loadMedia(u,"image");done=true;}}
-    }catch(e){log("  beat "+(i+1)+" stock fail: "+e.message,"e");}
+    const tries=[];
+    if(k.pexels)tries.push(["Pexels video",async()=>{const u=await pexelsVideo(q,k.pexels,orient);return u?[u]:[];},"video"]);
+    if(k.pixabay)tries.push(["Pixabay video",async()=>{const u=await pixabayVideo(q,k.pixabay);return u?[u]:[];},"video"]);
+    tries.push(["Openverse image",()=>openverseImages(q,orient),"image"]);
+    tries.push(["Wikimedia image",()=>wikimediaImages(q,orient),"image"]);
+    for(const [name,fn,type] of tries){
+      if(done)break;
+      try{
+        for(const u of await fn()){
+          try{beats[i].media=await loadMedia(u,type);done=true;log("  beat "+(i+1)+": "+name);break;}
+          catch(e){/* CORS/load fail: next candidate */}
+        }
+      }catch(e){log("  beat "+(i+1)+" "+name+" fail: "+e.message,"e");}
+    }
     if(!done){beats[i].media=null;log("  beat "+(i+1)+": stock nahi mila, gradient scene lagega.");}
   }
   log("Stock ready.","g");step(3,"done");$("genStock").disabled=false;renderBeats();

@@ -33,7 +33,7 @@ Ye file kisi ko bhejni ho toh pehle app me **Clear** dabana.
 2. **Generate script** — yt-script/yt-retention ke rules prompt me embedded hain: pehle 15 sec hook, beech me re-hooks, end me payoff, ek hi CTA. Shorts me CTA platform-neutral hai (follow + comment, subscribe nahi, naam nahi).
 3. Beats check/edit karo — narration, stock search words, bada number, sound (ting/notification/impact).
 4. **Charon voice** — har beat alag generate hota hai taaki captions exact sync hon.
-5. **Fetch stock** — Pexels pehle, phir Pixabay, warna gradient scene.
+5. **Fetch stock** — Pexels video → Pixabay video → Openverse image → Wikimedia image → gradient scene. Pexels/Pixabay key na ho toh bhi chalega (Openverse/Wikimedia free, no key).
 6. **Render** — real-time hota hai (5 min video ≈ 5 min render). Tab khula rakho, laptop sleep off rakho.
 7. **Download** — MP4 supported browser me MP4, warna WebM (YouTube/Instagram dono lete hain).
 
