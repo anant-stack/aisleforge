@@ -1,5 +1,5 @@
 "use strict";
-/* AisleForge v4 — one-click video factory. Pure English UI. */
+/* AisleForge v5 — one-click video factory. Pure English UI. */
 const $=id=>document.getElementById(id);
 const logEl=$("log");
 function log(m,cls){const d=document.createElement("div");if(cls)d.className=cls;d.textContent=m;logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;}
@@ -8,6 +8,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let mode="long"; // long | short
 let beats=[];    // {narration,onScreen,query,bigNumber,sfx,audio,media}
 let title="",thumbText="",stockDone=false;
+let uploads=[]; // {file,name,type,url,w,h} — user stock, used before online sources
 let actx=null,outBlob=null,outExt="webm";
 function AC(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();return actx;}
 const keys=()=>({gemini:$("kGemini").value.trim(),unsplash:$("kUnsplash").value.trim()});
@@ -27,7 +28,79 @@ loadKeys();
 function setMode(m){mode=m;$("mLong").className=m==="long"?"on":"";$("mShort").className=m==="short"?"on":"";
   const cv=$("cv");if(m==="long"){cv.width=1920;cv.height=1080;}else{cv.width=1080;cv.height=1920;}
   drawIdle();}
-$("mLong").onclick=()=>setMode("long");$("mShort").onclick=()=>setMode("short");
+$("mLong").onclick=()=>{setMode("long");renderUploads();};
+$("mShort").onclick=()=>{setMode("short");renderUploads();};
+
+/* ---------- optional uploaded stock (used first, file-name order) ---------- */
+function uploadOrientation(u){
+  if(!u.w||!u.h)return "loading";
+  return u.w>u.h?"landscape":u.h>u.w?"portrait":"square";
+}
+function renderUploads(){
+  const list=$("uploadList"),actions=$("uploadActions");
+  list.innerHTML="";
+  list.style.display=uploads.length?"grid":"none";
+  actions.style.display=uploads.length?"flex":"none";
+  const vids=uploads.filter(u=>u.type==="video").length,imgs=uploads.length-vids;
+  $("uploadCount").textContent=uploads.length+" file"+(uploads.length===1?"":"s")+" uploaded · "+vids+" video · "+imgs+" image";
+  const want=mode==="long"?"landscape":"portrait";
+  uploads.forEach((u,i)=>{
+    const item=document.createElement("div");item.className="upload-item";
+    const thumb=document.createElement(u.type==="video"?"video":"img");
+    thumb.src=u.url;
+    if(u.type==="video"){thumb.muted=true;thumb.playsInline=true;thumb.preload="metadata";}
+    thumb.alt=u.name;
+    const meta=document.createElement("div");meta.className="upload-meta";
+    const name=document.createElement("b");name.textContent=(i+1)+". "+u.name;
+    const info=document.createElement("span");
+    const orient=uploadOrientation(u);
+    info.textContent=u.type+" · "+orient+(u.w?" · "+u.w+"×"+u.h:"")+
+      (orient!=="loading"&&orient!==want?" · cover-cropped to "+want:"");
+    meta.append(name,info);item.append(thumb,meta);list.appendChild(item);
+  });
+}
+function markStockStale(){
+  stockDone=false;
+  beats.forEach(b=>b.media=null);
+  if(beats.length)step(2,"");
+}
+$("stockUpload").addEventListener("change",e=>{
+  const files=[...e.target.files]
+    .filter(f=>f.type.startsWith("video/")||f.type.startsWith("image/"))
+    .sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}));
+  if(!files.length){log("No video or image files were selected.","e");return;}
+  uploads.forEach(u=>URL.revokeObjectURL(u.url));
+  uploads=files.map(f=>({file:f,name:f.name,type:f.type.startsWith("video/")?"video":"image",
+    url:URL.createObjectURL(f),w:0,h:0}));
+  markStockStale();renderUploads();
+  log(uploads.length+" uploaded stock file(s) ready. They will be used first, in file-name order, one per beat.","g");
+  uploads.forEach(u=>{
+    loadUploaded(u).then(m=>{u.w=m.el.videoWidth||m.el.naturalWidth||0;u.h=m.el.videoHeight||m.el.naturalHeight||0;renderUploads();})
+      .catch(()=>log("Could not read uploaded file: "+u.name,"e"));
+  });
+});
+$("clearUploads").onclick=()=>{
+  uploads.forEach(u=>URL.revokeObjectURL(u.url));
+  uploads=[];$("stockUpload").value="";markStockStale();renderUploads();
+  log("Uploaded stock cleared. Online free stock will be used.");
+};
+function loadUploaded(u){
+  return new Promise((res,rej)=>{
+    if(u.type==="video"){
+      const v=document.createElement("video");
+      v.muted=true;v.loop=true;v.playsInline=true;v.preload="auto";
+      const timer=setTimeout(()=>rej(new Error("video load timeout")),15000);
+      v.oncanplay=()=>{clearTimeout(timer);res({type:"video",el:v,uploaded:true,name:u.name});};
+      v.onerror=()=>{clearTimeout(timer);rej(new Error("video load failed"));};
+      v.src=u.url;
+    }else{
+      const im=new Image();
+      im.onload=()=>res({type:"image",el:im,uploaded:true,name:u.name});
+      im.onerror=()=>rej(new Error("image load failed"));
+      im.src=u.url;
+    }
+  });
+}
 
 /* ---------- step 1: script (Gemini, model fallback on 404) ---------- */
 const RULES=`You write scripts for "Empty Aisle", a faceless YouTube channel about famous business/company collapses, for a USA audience, in very simple English that Indians and Americans both understand easily.
@@ -182,9 +255,27 @@ function loadMedia(url,type){
 }
 async function genStock(){
   const k=keys(),orient=mode==="long"?"landscape":"portrait",used=new Set();
-  if(!k.unsplash)log("No Unsplash key — using free no-key stock (Archive video + Openverse + Wikimedia).");
   step(2,"on");
+  // Uploaded stock first: one file per beat, in file-name order.
+  if(uploads.length){
+    const n=Math.min(uploads.length,beats.length);
+    log("Using "+n+" uploaded stock file(s) first, in file-name order.");
+    if(uploads.length>beats.length)
+      log((uploads.length-beats.length)+" extra uploaded file(s) will not be used — there are only "+beats.length+" beats.");
+    for(let i=0;i<n;i++){
+      try{
+        beats[i].media=await loadUploaded(uploads[i]);
+        log("  beat "+(i+1)+": uploaded "+uploads[i].type+" ("+uploads[i].name+")");
+      }catch(e){
+        beats[i].media=null;
+        log("  beat "+(i+1)+" uploaded file failed ("+uploads[i].name+"): "+e.message+" — filling from online stock.","e");
+      }
+    }
+    if(n<beats.length)log("Filling the remaining "+(beats.length-n)+" beat(s) from online free stock.");
+  }
+  if(!k.unsplash&&beats.some(b=>!b.media))log("No Unsplash key — using free no-key stock (Archive video + Openverse + Wikimedia) for the remaining beats.");
   for(let i=0;i<beats.length;i++){
+    if(beats[i].media)continue; // uploaded stock already aligned to this beat
     const variants=queryVariants(beats[i].query||title);let done=false;
     log("Stock beat "+(i+1)+"/"+beats.length+": "+variants[0]);
     for(const q of variants){
@@ -308,11 +399,16 @@ function bgm(c,dest,t,dur){
 }
 
 /* ---------- drawing ---------- */
-function cover(ctx,el,W,H,zoom){
+function cover(ctx,el,W,H,zoom,panX,panY){
   const iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;
   if(!iw||!ih)return false;
   const s=Math.max(W/iw,H/ih)*zoom,dw=iw*s,dh=ih*s;
-  ctx.drawImage(el,(W-dw)/2,(H-dh)/2,dw,dh);return true;
+  // panX/panY in [-1,1] slide the cover-crop window (Ken Burns pan),
+  // clamped so the frame is always fully covered.
+  const maxX=Math.max(0,(dw-W)/2),maxY=Math.max(0,(dh-H)/2);
+  const x=(W-dw)/2+Math.max(-maxX,Math.min(maxX,(panX||0)*maxX));
+  const y=(H-dh)/2+Math.max(-maxY,Math.min(maxY,(panY||0)*maxY));
+  ctx.drawImage(el,x,y,dw,dh);return true;
 }
 function gradScene(ctx,W,H,i){
   const hues=[[18,10,28],[8,20,32],[32,10,10],[10,26,18],[24,18,6]];
@@ -342,7 +438,15 @@ function roundRect(ctx,x,y,w,h,r){
 function drawBeat(ctx,W,H,i,localT,beatDur,globalP){
   const b=beats[i],p=beatDur?localT/beatDur:0;
   ctx.save();
-  if(b.media&&b.media.el){if(!cover(ctx,b.media.el,W,H,1.04+p*0.07))gradScene(ctx,W,H,i);}
+  if(b.media&&b.media.el){
+    // Images: Ken Burns zoom + gentle pan (direction alternates per beat).
+    // Videos: slow zoom only, so the motion in the clip stays natural.
+    const dir=i%2?1:-1;
+    const zoom=b.media.type==="image"?1.08+p*0.10:1.02+p*0.045;
+    const panX=b.media.type==="image"?dir*(p-0.5)*1.4:0;
+    const panY=b.media.type==="image"?(0.5-p)*0.7:0;
+    if(!cover(ctx,b.media.el,W,H,zoom,panX,panY))gradScene(ctx,W,H,i);
+  }
   else gradScene(ctx,W,H,i);
   let g=ctx.createLinearGradient(0,H*0.45,0,H);
   g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.88)");

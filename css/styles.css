@@ -19,7 +19,14 @@ label a{color:var(--acc);text-decoration:none;font-weight:700;margin-left:6px}
 label a:hover{text-decoration:underline}
 .req{color:var(--red);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .opt{color:var(--mut);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-input[type=text],input[type=password]{width:100%;background:rgba(0,0,0,.38);border:1px solid var(--line);border-radius:12px;color:var(--txt);font:inherit;font-size:15px;padding:13px 15px;outline:none;transition:border-color .2s,box-shadow .2s}
+input[type=text],input[type=password],input[type=file]{width:100%;background:rgba(0,0,0,.38);border:1px solid var(--line);border-radius:12px;color:var(--txt);font:inherit;font-size:15px;padding:13px 15px;outline:none;transition:border-color .2s,box-shadow .2s}
+input[type=file]::file-selector-button{font:inherit;font-weight:800;border:none;border-radius:10px;padding:9px 14px;margin-right:12px;cursor:pointer;color:#14100a;background:linear-gradient(92deg,var(--acc),var(--acc2))}
+.upload-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:14px}
+.upload-item{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.upload-item img,.upload-item video{width:100%;height:78px;object-fit:cover;display:block;background:#000}
+.upload-meta{padding:8px 10px;font-size:11px;line-height:1.45;color:var(--mut);word-break:break-all}
+.upload-meta b{display:block;color:var(--txt);font-size:12px}
+#uploadActions{align-items:center;flex-wrap:wrap}
 input:focus{border-color:rgba(255,176,32,.65);box-shadow:0 0 0 3px rgba(255,176,32,.16)}
 input::placeholder{color:#6f6a5f}
 .row{display:flex;gap:12px;margin-top:16px}

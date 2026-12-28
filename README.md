@@ -13,7 +13,7 @@ Enter a topic, click **Generate Video**, and AisleForge does everything: writes 
 3. Enter a topic, pick **Long 16:9 (4–6 min)** or **Short 9:16 (~55 sec)**.
 4. Click **🚀 Generate Video** and keep the tab open. The four steps run automatically:
    - **Script** — Gemini writes hook-first beats (model fallback: `gemini-3.5-flash-lite` → `gemini-2.5-flash-lite` → `gemini-flash-latest`).
-   - **Stock** — Internet Archive video clips → Unsplash photos → Openverse images → Wikimedia images → gradient scene. Archive, Openverse and Wikimedia need no key.
+   - **Stock** — your uploaded clips/images first (optional, one file per beat in file-name order — name them 01, 02, 03...), then Internet Archive video clips → Unsplash photos → Openverse images → Wikimedia images → gradient scene for any remaining beats. Archive, Openverse and Wikimedia need no key.
    - **Voice** — Gemini TTS, Charon voice, one request per beat with an 8-second gap, automatic 65-second wait and retry on quota limits (429), plus caching and resume.
    - **Render** — Canvas + MediaRecorder at 1920×1080 or 1080×1920, word-highlight captions, animated counters, sound effects, background music, progress bar.
 5. Click **Download video** (MP4 when the browser supports it, otherwise WebM — YouTube and Instagram accept both).

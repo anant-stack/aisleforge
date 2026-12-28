@@ -10,7 +10,7 @@
 <meta name="description" content="Enter a topic. AisleForge writes the script, finds stock media, generates the voice, and renders your video. One click.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=4">
+<link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body>
 <div class="aurora"></div>
@@ -48,6 +48,14 @@
     </div>
     <label>Extra instructions <span class="opt">optional</span></label>
     <input id="extra" type="text" placeholder="e.g. focus on the helium shortage angle">
+    <label>Upload your stock <span class="opt">optional</span></label>
+    <input id="stockUpload" type="file" accept="video/*,image/*" multiple>
+    <p class="note">Upload video clips or images before generating. They are used first, in file-name order, one file per beat, and cover-cropped to your format. Name them 01, 02, 03... to control the order. Any remaining beats are filled automatically from Internet Archive, Unsplash, Openverse and Wikimedia.</p>
+    <div id="uploadList" class="upload-list" style="display:none"></div>
+    <div class="row" id="uploadActions" style="display:none">
+      <span id="uploadCount" class="pill ok"></span>
+      <button id="clearUploads" class="btn ghost" type="button">Clear uploaded stock</button>
+    </div>
     <button id="autoBtn" class="btn big">🚀 Generate Video</button>
     <p id="autoStatus" class="status">Ready when you are.</p>
     <div class="steps">
@@ -83,8 +91,8 @@
     </ul>
   </section>
 
-  <footer>AisleForge · built for Empty Aisle · version 3</footer>
+  <footer>AisleForge · built for Empty Aisle · version 5</footer>
 </main>
-<script src="js/app.js?v=4"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>
