@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Empty Aisle — Video Factory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+  <div>
+    <div class="logo">EMPTY AISLE</div>
+    <h1>Video <span>Factory</span></h1>
+    <p class="sub">Topic dalo → hook-first script → Charon voice → free stock clips → premium render → download. Sab kuch tumhare laptop par, bilkul free. Koi server nahi, koi cost nahi.</p>
+  </div>
+  <div class="row" style="flex:0 0 auto">
+    <span class="pill" id="keyPill">keys: not set</span>
+  </div>
+</header>
+
+<div class="steps">
+  <div class="step" id="st1">1 · SCRIPT</div><div class="step" id="st2">2 · VOICE</div>
+  <div class="step" id="st3">3 · STOCK</div><div class="step" id="st4">4 · RENDER</div>
+  <div class="step" id="st5">5 · DOWNLOAD</div>
+</div>
+
+<div class="grid">
+<div>
+  <div class="card">
+    <h2>⚙ Settings — free API keys</h2>
+    <label>Gemini API key (script + Charon voice) — <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></label>
+    <input id="kGemini" type="password" placeholder="AIza..." autocomplete="off">
+    <label>Pexels API key (stock video/photo) — <a href="https://www.pexels.com/api/" target="_blank" rel="noopener">pexels.com/api</a></label>
+    <input id="kPexels" type="password" placeholder="Pexels key" autocomplete="off">
+    <label>Pixabay API key (backup stock) — <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener">pixabay.com/api/docs</a></label>
+    <input id="kPixabay" type="password" placeholder="Pixabay key" autocomplete="off">
+    <div class="row" style="margin-top:14px">
+      <button id="saveKeys">Save keys</button>
+      <button class="ghost" id="clearKeys">Clear</button>
+    </div>
+    <small>Keys sirf is browser ke localStorage me save hoti hain. Kahin upload nahi hoti, code me hardcode nahi hain. Ye file kisi ko bhejo toh pehle Clear karna.</small>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h2>🎬 New video</h2>
+    <label>Topic / brand</label>
+    <input id="topic" placeholder="e.g. Party City — 700 stores gone in 60 days">
+    <label>Format</label>
+    <div class="seg">
+      <button id="mLong" class="on">Long 16:9 · 4–6 min</button>
+      <button id="mShort">Short 9:16 · ~55 sec</button>
+    </div>
+    <label>Extra instructions (optional)</label>
+    <input id="extra" placeholder="e.g. focus on the helium shortage angle">
+    <div class="row" style="margin-top:16px">
+      <button id="genScript">1 · Generate script</button>
+      <button class="ghost" id="demoBtn">Demo (no keys)</button>
+    </div>
+    <label>…ya apni script paste karo (har paragraph = ek beat)</label>
+    <textarea id="ownScript" rows="4" placeholder="Pehla paragraph hook hoga…"></textarea>
+    <button class="ghost" id="useOwn" style="margin-top:10px;width:100%">Use my script</button>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h2>📝 Script beats <span id="beatInfo" class="pill"></span></h2>
+    <div id="beats"><p class="note">Script generate karo ya demo chalao. Har beat edit kar sakte ho — narration, stock search, bada number, sound.</p></div>
+    <div class="row" style="margin-top:12px">
+      <button id="genVoice" disabled>2 · Charon voice</button>
+      <button id="genStock" disabled>3 · Fetch stock</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="red" id="renderBtn" disabled>4 · Render video</button>
+      <button class="ghost" id="previewBtn" disabled>▶ Preview voice</button>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="bgm" checked style="width:auto"> Background music (soft synth pad)</label>
+    <progress id="prog" max="100" value="0"></progress>
+    <small>Render real-time hota hai — 5 minute ki video = ~5 minute render. Tab khula rakho, laptop sleep mat hone do.</small>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h2>🖥 Preview / Render</h2>
+    <canvas id="cv" width="1920" height="1080"></canvas>
+    <video id="outVid" controls playsinline></video>
+    <div class="row" style="margin-top:12px">
+      <button id="dlBtn" disabled>⬇ Download video</button>
+    </div>
+    <small id="fmtNote">Format browser par depend karta hai: MP4 supported ho toh MP4, warna WebM (YouTube/Instagram dono WebM accept karte hain).</small>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h2>📟 Log</h2>
+    <div id="log"></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h2>⚠ Sachi baatein (honest limits)</h2>
+    <p class="note">
+      <b>Free AI video generation bina watermark ke exist nahi karta.</b> Isliye ye app stock clips (Pexels/Pixabay) + motion graphics use karti hai — bilkul waisa hi jaisa bade faceless channels karte hain.<br><br>
+      <b>Free quotas:</b> Gemini free tier ki daily limit hai (voice ke liye har beat ek request hai — ek long video ≈ 16–20 requests). Pexels/Pixabay free keys ki bhi hourly limit hai.<br><br>
+      <b>Facts check karo:</b> AI script ke numbers publish karne se pehle khud verify karna. Galat number = comment section me pakde jaoge.<br><br>
+      <b>Stock relevance:</b> Har clip topic se exact match nahi hoga. Render se pehle beats ke stock search words badal kar dobara fetch kar sakte ho.
+    </p>
+  </div>
+</div>
+</div>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
