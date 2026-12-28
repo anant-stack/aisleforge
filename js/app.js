@@ -52,11 +52,19 @@ async function genScript(){
 Use sfx ting when money is counted/paid, notification for breaking-news moments, impact for shocking reveals. Max 4 sfx total.`;
   try{
     log("Gemini se script likhwa raha hoon…");
-    const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{
-      method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k.gemini},
-      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],
-        generationConfig:{temperature:0.8,responseMimeType:"application/json"}})});
-    if(!r.ok)throw new Error("Gemini "+r.status+": "+(await r.text()).slice(0,200));
+    const models=["gemini-3.5-flash-lite","gemini-2.5-flash-lite","gemini-flash-latest"];
+    let r=null,lastErr="";
+    for(const m of models){
+      r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{
+        method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k.gemini},
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],
+          generationConfig:{temperature:0.8,responseMimeType:"application/json"}})});
+      if(r.ok){log("Model: "+m);break;}
+      lastErr="Gemini "+r.status+": "+(await r.text()).slice(0,200);
+      if(r.status!==404)throw new Error(lastErr);
+      log(m+" available nahi, agla model try kar raha hoon…");
+    }
+    if(!r||!r.ok)throw new Error(lastErr||"Gemini model nahi mila.");
     const j=await r.json();
     const txt=j.candidates[0].content.parts.map(p=>p.text||"").join("");
     const data=JSON.parse(txt.replace(/^```json?|```$/g,"").trim());
