@@ -23,7 +23,7 @@ Paste the keys into **Settings** in the app and click **Save keys**. Keys are st
 
 1. Enter a topic, for example `Saks Global — bankrupt 12 months after a $2.7 billion merger`.
 2. Pick **Long 16:9** or **Short 9:16**.
-3. Click **🚀 Generate Video** once. Script, stock, voice and render run automatically.
+3. Optionally upload your own stock clips/images (used first, in file-name order). Click **🚀 Generate Video** once. Script (Cold Open, Rise, Peak, Crack, Fall, Now), stock, voice and the dark-stage fast-cut render run automatically. The log shows the title and a 2–3 word thumbnail verdict suggestion.
 4. Keep the tab open until the render finishes, then click **Download video**.
 
 If a quota limit stops the voice step, click **Generate Video** again later — finished beats are kept and it resumes where it stopped.
