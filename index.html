@@ -10,7 +10,7 @@
 <meta name="description" content="Enter a topic. AisleForge writes the script, finds stock media, generates the voice, and renders your video. One click.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=7">
+<link rel="stylesheet" href="css/styles.css?v=8">
 </head>
 <body>
 <div class="aurora"></div>
@@ -24,7 +24,7 @@
 
   <section class="card">
     <div class="card-head"><h2>Settings</h2><span id="keyPill" class="pill">keys: 0/2 set</span></div>
-    <label>Gemini API key <span class="req">required</span> — script + Charon voice
+    <label>Gemini API key <span class="req">required</span> — script + documentary voice
       <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a></label>
     <input id="kGemini" type="password" placeholder="Paste your Gemini API key" autocomplete="off">
     <label>Unsplash Access Key <span class="opt">optional</span> — premium stock photos
@@ -46,6 +46,14 @@
       <button id="mLong" class="on">Long 16:9 · 4–6 min</button>
       <button id="mShort">Short 9:16 · ~55 sec</button>
     </div>
+    <label>Narrator voice</label>
+    <select id="voiceSel">
+      <option value="Orus" selected>Orus — firm documentary (recommended)</option>
+      <option value="Fenrir">Fenrir — excitable, energetic</option>
+      <option value="Algenib">Algenib — gravelly, rough</option>
+      <option value="Rasalgethi">Rasalgethi — informative, calm</option>
+      <option value="Charon">Charon — deep, informative</option>
+    </select>
     <label>Real research notes / extra instructions <span class="opt">optional</span></label>
     <input id="extra" type="text" placeholder="Paste real research notes, recent facts and sources here (optional)">
     <label>Upload your stock <span class="opt">optional</span></label>
@@ -91,8 +99,8 @@
     </ul>
   </section>
 
-  <footer>AisleForge · built for Empty Aisle · version 7</footer>
+  <footer>AisleForge · built for Empty Aisle · version 8</footer>
 </main>
-<script src="js/app.js?v=7"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>

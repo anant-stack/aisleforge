@@ -22,7 +22,7 @@ function keyPill(){const k=keys();const n=[k.gemini,k.unsplash].filter(Boolean).
 $("saveKeys").onclick=()=>{localStorage.setItem("eaf_keys",JSON.stringify(keys()));keyPill();log("Keys saved in this browser only.","g");};
 $("clearKeys").onclick=()=>{localStorage.removeItem("eaf_keys");$("kGemini").value=$("kUnsplash").value="";keyPill();log("Keys cleared.");};
 ["kGemini","kUnsplash"].forEach(id=>$(id).addEventListener("input",keyPill));
-loadKeys();
+loadKeys();try{const v=localStorage.getItem("eaf_voice");if(v&&$("voiceSel"))$("voiceSel").value=v;}catch(e){} if($("voiceSel"))$("voiceSel").addEventListener("change",e=>{try{localStorage.setItem("eaf_voice",e.target.value);}catch(err){} beats.forEach(b=>b.audio=null);log("Voice: "+e.target.value);});
 
 /* ---------- format ---------- */
 function setMode(m){mode=m;$("mLong").className=m==="long"?"on":"";$("mShort").className=m==="short"?"on":"";
@@ -335,20 +335,20 @@ function b64ToBuf(b64,rate){
 async function ttsBeat(text,k){
   const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",{
     method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k},
-    body:JSON.stringify({contents:[{parts:[{text:"Say in a deep dramatic documentary narrator voice, fast energetic pace, short pauses, like a viral YouTube narrator:\n"+text}]}],
+    body:JSON.stringify({contents:[{parts:[{text:"Narrate like a real human documentary presenter: natural pacing, breathe between sentences, stress the numbers, small pause before the twist, never robotic, never monotone:\n"+text}]}],
       generationConfig:{responseModalities:["AUDIO"],
-        speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:"Charon"}}}}})});
+        speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:($("voiceSel")?$("voiceSel").value:"Orus")}}}}})});
   if(!r.ok){const e=new Error("TTS "+r.status+": "+(await r.text()).slice(0,180));e.status=r.status;throw e;}
   const j=await r.json();
   const part=j.candidates[0].content.parts.find(p=>p.inlineData);
   if(!part)throw new Error("No TTS audio returned.");
   const rate=parseInt((part.inlineData.mimeType.match(/rate=(\d+)/)||[])[1]||"24000",10);
   const buf=b64ToBuf(part.inlineData.data,rate);
-  voiceCache.set(text,buf);
+  voiceCache.set((($("voiceSel")||{}).value||"Orus")+"|"+text,buf);
   return buf;
 }
 async function ttsBeatRetry(text,k,label){
-  if(voiceCache.has(text)){log(label+" loaded from cache, no request sent.");return voiceCache.get(text);}
+  const ck=(($("voiceSel")||{}).value||"Orus")+"|"+text;if(voiceCache.has(ck)){log(label+" loaded from cache, no request sent.");return voiceCache.get(ck);}
   for(let attempt=0;;attempt++){
     try{return await ttsBeat(text,k);}
     catch(e){
@@ -366,7 +366,7 @@ async function genVoice(){
     let madeRequest=false;
     for(let i=0;i<beats.length;i++){
       if(beats[i].audio)continue; // resume: finished beats are never regenerated
-      if(voiceCache.has(beats[i].narration)){beats[i].audio=voiceCache.get(beats[i].narration);log("Voice beat "+(i+1)+"/"+beats.length+" from cache.");continue;}
+      const ck2=(($("voiceSel")||{}).value||"Orus")+"|"+beats[i].narration;if(voiceCache.has(ck2)){beats[i].audio=voiceCache.get(ck2);log("Voice beat "+(i+1)+"/"+beats.length+" from cache.");continue;}
       if(madeRequest)await countdownWait(8,"Slow-down wait before the next voice request:");
       log("Voice beat "+(i+1)+"/"+beats.length+"...");
       beats[i].audio=await ttsBeatRetry(beats[i].narration,k.gemini,"Voice beat "+(i+1)+"/"+beats.length);
@@ -663,7 +663,7 @@ $("autoBtn").onclick=async()=>{
   if(!beats.length)stages.push(["Step 1 of 4 · Writing the script...",genScript]);
   if(stages.length||!stockDone)
     stages.push(["Step 2 of 4 · Fetching stock media...",genStock]);
-  stages.push(["Step 3 of 4 · Generating the Charon voice... (quota waits are automatic)",genVoice]);
+  stages.push(["Step 3 of 4 · Generating the narrator voice... (quota waits are automatic)",genVoice]);
   stages.push(["Step 4 of 4 · Rendering the final video... keep this tab open",renderVideo]);
   running=true;btn.disabled=true;btn.textContent="⏳ Making your video...";
   try{
