@@ -38,8 +38,8 @@ RETENTION RULES (follow strictly):
 - Short sentences. Spoken style. Numbers written so they can be read aloud.`;
 async function genScript(){
   const k=keys(),topic=$("topic").value.trim();
-  if(!k.gemini)return log("Pehle Gemini key save karo (Settings).","e");
-  if(!topic)return log("Topic likho pehle.","e");
+  if(!k.gemini){log("Pehle Gemini key save karo (Settings).","e");return false;}
+  if(!topic){log("Topic likho pehle.","e");return false;}
   step(1,"on");$("genScript").disabled=true;
   const long=mode==="long";
   const spec=long
@@ -64,9 +64,8 @@ Use sfx ting when money is counted/paid, notification for breaking-news moments,
     beats=(data.beats||[]).map(b=>({narration:b.narration||"",onScreen:b.onScreen||"",query:b.stockQuery||topic,bigNumber:b.bigNumber||"",sfx:b.sfx||"none",audio:null,media:null}));
     if(!beats.length)throw new Error("Script empty aaya, dobara try karo.");
     log("Title: "+title,"g");log("Thumbnail text: "+thumbText);
-    renderBeats();step(1,"done");
-  }catch(e){log("Script error: "+e.message,"e");step(1,"");}
-  $("genScript").disabled=false;
+    renderBeats();step(1,"done");$("genScript").disabled=false;return true;
+  }catch(e){log("Script error: "+e.message,"e");step(1,"");$("genScript").disabled=false;return false;}
 }
 $("genScript").onclick=genScript;
 
@@ -165,8 +164,8 @@ async function ttsBeatRetry(text,k,label){
     }
   }
 }
-$("genVoice").onclick=async()=>{
-  const k=keys();if(!k.gemini)return log("Gemini key chahiye voice ke liye.","e");
+async function genVoice(){
+  const k=keys();if(!k.gemini){log("Gemini key chahiye voice ke liye.","e");return false;}
   step(2,"on");$("genVoice").disabled=true;
   try{
     let madeRequest=false;
@@ -184,10 +183,11 @@ $("genVoice").onclick=async()=>{
     const done=beats.filter(b=>b.audio).length;
     if(e.status===429)log("Voice ruk gayi: free quota khatm ho gaya hai ("+done+"/"+beats.length+" beats ban chuke hain, safe hain). Kal try karo ya nayi Gemini key banao (aistudio.google.com/apikey), phir Voice button dobara dabao — wahin se resume hoga, shuru se nahi.","e");
     else log("Voice error: "+e.message+" ("+done+"/"+beats.length+" beats safe hain — Voice button dobara dabane par wahin se resume hoga)","e");
-    step(2,"");renderBeats();
+    step(2,"");renderBeats();$("genVoice").disabled=false;updateRenderBtn();return false;
   }
-  $("genVoice").disabled=false;updateRenderBtn();
-};
+  $("genVoice").disabled=false;updateRenderBtn();return beats.length&&beats.every(b=>b.audio);
+}
+$("genVoice").onclick=genVoice;
 $("previewBtn").onclick=()=>{
   const c=AC();let t=c.currentTime+0.1;
   beats.forEach(b=>{if(!b.audio)return;const s=c.createBufferSource();s.buffer=b.audio;s.connect(c.destination);s.start(t);t+=b.audio.duration;});
@@ -267,7 +267,7 @@ function loadMedia(url,type){
     }
   });
 }
-$("genStock").onclick=async()=>{
+async function genStock(){
   const k=keys(),orient=mode==="long"?"landscape":"portrait";
   if(!k.unsplash)log("Unsplash key nahi hai — free no-key stock (Archive video + Openverse + Wikimedia) use hoga.","g");
   step(3,"on");$("genStock").disabled=true;
@@ -289,8 +289,9 @@ $("genStock").onclick=async()=>{
     }
     if(!done){beats[i].media=null;log("  beat "+(i+1)+": stock nahi mila, gradient scene lagega.");}
   }
-  log("Stock ready.","g");step(3,"done");$("genStock").disabled=false;renderBeats();
-};
+  log("Stock ready.","g");step(3,"done");$("genStock").disabled=false;renderBeats();return true;
+}
+$("genStock").onclick=genStock;
 
 /* ---------- SFX + BGM (synthesized, royalty-free) ---------- */
 function sfx(c,dest,type,t){
@@ -442,8 +443,8 @@ function drawIdle(){
 }
 
 /* ---------- render (canvas + MediaRecorder, real-time) ---------- */
-$("renderBtn").onclick=async()=>{
-  if(!beats.length||!beats.every(b=>b.audio))return;
+async function renderVideo(){
+  if(!beats.length||!beats.every(b=>b.audio)){log("Render ke liye pehle voice ready karo.","e");return false;}
   step(4,"on");$("renderBtn").disabled=true;$("dlBtn").disabled=true;
   const cv=$("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
   const c=AC(),dest=c.createMediaStreamDestination();
@@ -499,8 +500,9 @@ $("renderBtn").onclick=async()=>{
   $("dlBtn").disabled=false;$("renderBtn").disabled=false;
   $("prog").style.display="none";
   step(4,"done");step(5,"done");
-  log("Render complete: "+(outBlob.size/1048576).toFixed(1)+" MB "+outExt.toUpperCase()+". Download kar lo.","g");
-};
+  log("Render complete: "+(outBlob.size/1048576).toFixed(1)+" MB "+outExt.toUpperCase()+". Download kar lo.","g");return true;
+}
+$("renderBtn").onclick=renderVideo;
 $("dlBtn").onclick=()=>{
   if(!outBlob)return;
   const a=document.createElement("a");
@@ -508,5 +510,25 @@ $("dlBtn").onclick=()=>{
   a.download=(title||"empty-aisle").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"."+outExt;
   a.click();log("Download shuru.","g");
 };
+
+/* ---------- one-click auto pipeline ---------- */
+let autoRunning=false;
+$("autoBtn").onclick=async()=>{
+  if(autoRunning)return;
+  const btn=$("autoBtn"),status=$("autoStatus");
+  const stages=[["Step 1/4 · Script bana raha hoon…",genScript],["Step 2/4 · Stock fetch kar raha hoon…",genStock],["Step 3/4 · Charon voice bana raha hoon… (quota wait ho sakta hai)",genVoice],["Step 4/4 · Final video render kar raha hoon… tab khula rakho",renderVideo]];
+  autoRunning=true;btn.disabled=true;btn.textContent="⏳ Video ban rahi hai…";
+  try{
+    for(const [label,fn] of stages){
+      status.textContent=label;log("▶ "+label,"g");
+      const ok=await fn();
+      if(!ok)throw new Error(label+" fail ho gaya. Upar log me wajah dekho, phir Generate Video dobara dabao — bani hui cheezein resume hongi.");
+    }
+    status.textContent="✅ Video ready! Neeche Download video dabao.";
+    log("✅ One-click complete — video ready, Download dabao.","g");
+    $("dlBtn").scrollIntoView({behavior:"smooth",block:"center"});
+  }catch(e){status.textContent="❌ "+e.message;log("❌ "+e.message,"e");}
+  autoRunning=false;btn.disabled=false;btn.textContent="🚀 Generate Video (one-click)";
+};
 drawIdle();
-log("Ready. Keys save karo, topic dalo, script generate karo. Ya Demo dabao bina keys ke dekhne ke liye.");
+log("Ready. Topic dalo aur Generate Video dabao — ya manual steps use karo.  Keys save karo, topic dalo, script generate karo. Ya Demo dabao bina keys ke dekhne ke liye.");
