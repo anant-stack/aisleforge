@@ -2,7 +2,7 @@
 
 One-click video factory for the **Empty Aisle** YouTube channel (famous business collapses, simple English, USA audience).
 
-Enter a topic, click **Generate Video**, and AisleForge does everything: writes a dark-stage collapse documentary script (Cold Open peak number, Rise, Peak, Crack, Fall, Where It Is Now), fetches stock media, generates the Charon voice, and renders the final video for download. No server, no cost, no manual steps.
+Enter a topic, click **Generate Video**, and AisleForge does everything: writes a premium dark-stage collapse documentary script (real-research style, recent data, no invented numbers) (Cold Open peak number, Rise, Peak, Crack, Fall, Where It Is Now), fetches stock media, generates the Charon voice, and renders the final video for download. No server, no cost, no manual steps.
 
 **Live:** https://anant-stack.github.io/aisleforge/
 

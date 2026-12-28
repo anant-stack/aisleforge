@@ -110,7 +110,9 @@ RETENTION RULES (follow strictly):
 - Body: ONE idea per beat. Every beat must have something visual on screen. Re-hook every 30-45 seconds with a new number, twist or open loop ("but that was not the real killer...").
 - Payoff: explicitly deliver what the hook promised near the end.
 - Close: ONE ask only.
-- Never invent numbers. Use only well-known, widely reported facts. If unsure of an exact figure, say "about" or "more than".
+- REAL RESEARCH STYLE: write like a documentary researcher. Use only widely reported, verifiable facts, prefer the most recent data in the topic/research notes, name the year of every major event, and give the cause behind every number (debt, rent, sales fall, bad deal).
+- Never invent numbers, dates, quotes or sources. If a figure is uncertain, soften it: "about", "reportedly", "reports said". If you do not know, leave it out.
+- No fake interview quotes. Never put words in a real person's mouth.
 - Short sentences. Spoken style. Numbers written so they can be read aloud.
 STRUCTURE (dark-stage collapse documentary, in this exact order):
 1. COLD OPEN: the peak number or the fatal number first, before any history.
