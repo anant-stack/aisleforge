@@ -1,6 +1,6 @@
 # Empty Aisle — Video Factory
 
-Tumhari apni free video pipeline. Topic dalo → script → Charon voice → stock photos → render → download.
+Tumhari apni free video pipeline. Topic dalo → script → Charon voice → stock clips/photos → render → download.
 Koi server nahi, koi cost nahi, Muse ki usage zero (app ek baar ban gayi, ab tum khud chalao).
 
 ## Chalana kaise hai (laptop par)
@@ -32,7 +32,7 @@ Ye file kisi ko bhejni ho toh pehle app me **Clear** dabana.
 2. **Generate script** — yt-script/yt-retention ke rules prompt me embedded hain: pehle 15 sec hook, beech me re-hooks, end me payoff, ek hi CTA. Shorts me CTA platform-neutral hai (follow + comment, subscribe nahi, naam nahi).
 3. Beats check/edit karo — narration, stock search words, bada number, sound (ting/notification/impact).
 4. **Charon voice** — har beat alag generate hota hai taaki captions exact sync hon.
-5. **Fetch stock** — Unsplash image → Openverse image → Wikimedia image → gradient scene. Unsplash key na ho toh bhi chalega (Openverse/Wikimedia free, no key).
+5. **Fetch stock** — Internet Archive video (no key) → Unsplash image → Openverse image → Wikimedia image → gradient scene. Unsplash key na ho toh bhi chalega (Archive/Openverse/Wikimedia free, no key). Archive clips purane/mixed quality ho sakte hain.
 6. **Render** — real-time hota hai (5 min video ≈ 5 min render). Tab khula rakho, laptop sleep off rakho.
 7. **Download** — MP4 supported browser me MP4, warna WebM (YouTube/Instagram dono lete hain).
 
@@ -41,7 +41,7 @@ Apni script hai toh paste kar do, har paragraph ek beat banega.
 
 ## Honest limits
 
-- **Free AI video generation bina watermark ke exist nahi karta** (na OpenRouter par, na kahin aur — ye pehle research me confirm ho chuka hai). Isliye app stock photos + motion graphics use karti hai, bilkul bade faceless channels ki tarah. Baad me paise lagao toh yahi app me paid video model jod sakte hain.
+- **Free AI video generation bina watermark ke exist nahi karta** (na OpenRouter par, na kahin aur — ye pehle research me confirm ho chuka hai). Isliye app stock clips/photos (Archive/Unsplash/Openverse/Wikimedia) + motion graphics use karti hai, bilkul bade faceless channels ki tarah. Baad me paise lagao toh yahi app me paid video model jod sakte hain.
 - **Free quotas:** Gemini free tier ki daily limit hai. Ek long video ≈ 16–20 voice requests + 1 script. Limit khatm ho toh agle din ya kuch ghante baad. Unsplash free (demo) key ki limit 50 requests/hour hai, normal use me khatm nahi hoti.
 - **Facts:** AI script ke numbers publish se pehle khud verify karo. Prompt me "number invent mat karo" likha hai, phir bhi check tumhari zimmedari hai.
 - **Stock match:** Har clip exact topic ka nahi hoga. Beat ka stock search badal kar dobara fetch karo jab tak sahi na lage.

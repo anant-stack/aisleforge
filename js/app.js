@@ -165,7 +165,30 @@ $("previewBtn").onclick=()=>{
   log("Voice preview chal raha hai…");
 };
 
-/* ---------- stock (Unsplash -> Openverse -> Wikimedia -> gradient; last two need no key) ---------- */
+/* ---------- stock (Archive video -> Unsplash -> Openverse -> Wikimedia -> gradient; Archive/Openverse/Wikimedia need no key) ---------- */
+async function archiveVideos(q){
+  const u="https://archive.org/advancedsearch.php?q="+encodeURIComponent(q+" AND mediatype:movies")+
+    "&fl%5B%5D=identifier&rows=10&output=json";
+  const r=await fetchRetry(u);
+  if(!r.ok)throw new Error("Archive "+r.status);
+  const j=await r.json(),docs=((j.response||{}).docs||[]).filter(d=>d.identifier).slice(0,5);
+  const out=[];
+  for(const d of docs){
+    try{
+      const mr=await fetch("https://archive.org/metadata/"+encodeURIComponent(d.identifier));
+      if(!mr.ok)continue;
+      const mj=await mr.json();
+      const files=(mj.files||[]).filter(f=>/\.mp4$/i.test(f.name||""))
+        .map(f=>({name:f.name,size:parseInt(f.size)||0,len:parseFloat(f.length)||0}))
+        .filter(f=>f.size>200000&&f.size<120000000)
+        .sort((a,b)=>{const score=f=>(f.len&&f.len>180?1e12:0)+Math.abs(f.size-8000000);return score(a)-score(b);});
+      if(files.length)out.push("https://archive.org/download/"+encodeURIComponent(d.identifier)+"/"+
+        files[0].name.split("/").map(encodeURIComponent).join("/"));
+    }catch(e){/* skip candidate */}
+    if(out.length>=5)break;
+  }
+  return out;
+}
 async function unsplashImages(q,k,orient){
   const r=await fetch("https://api.unsplash.com/search/photos?query="+encodeURIComponent(q)+
     "&per_page=10&orientation="+orient,
@@ -208,7 +231,7 @@ function loadMedia(url,type){
       const v=document.createElement("video");
       v.crossOrigin="anonymous";v.muted=true;v.loop=true;v.playsInline=true;v.preload="auto";
       v.oncanplaythrough=()=>res({type,el:v});v.onerror=()=>rej(new Error("video load fail"));
-      v.src=url;setTimeout(()=>res({type,el:v}),6000);
+      v.src=url;setTimeout(()=>{if(v.readyState>=2)res({type,el:v});else{v.removeAttribute("src");rej(new Error("video load timeout"));}},8000);
     }else{
       const im=new Image();im.crossOrigin="anonymous";
       im.onload=()=>res({type,el:im});im.onerror=()=>rej(new Error("image load fail"));im.src=url;
@@ -217,12 +240,12 @@ function loadMedia(url,type){
 }
 $("genStock").onclick=async()=>{
   const k=keys(),orient=mode==="long"?"landscape":"portrait";
-  if(!k.unsplash)log("Unsplash key nahi hai — free no-key stock (Openverse + Wikimedia) use hoga.","g");
+  if(!k.unsplash)log("Unsplash key nahi hai — free no-key stock (Archive video + Openverse + Wikimedia) use hoga.","g");
   step(3,"on");$("genStock").disabled=true;
   for(let i=0;i<beats.length;i++){
     const q=beats[i].query||title;let done=false;
     log("Stock beat "+(i+1)+": "+q);
-    const tries=[];
+    const tries=[["Archive video",()=>archiveVideos(q),"video"]];
     if(k.unsplash)tries.push(["Unsplash image",()=>unsplashImages(q,k.unsplash,orient),"image"]);
     tries.push(["Openverse image",()=>openverseImages(q,orient),"image"]);
     tries.push(["Wikimedia image",()=>wikimediaImages(q,orient),"image"]);

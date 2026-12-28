@@ -8,7 +8,7 @@
 
 ## Free API keys (~5 minute, card nahi lagta)
 1. **Gemini** (script + Charon voice): https://aistudio.google.com/apikey
-2. **Unsplash** (premium stock photos): https://unsplash.com/developers → New Application → Access Key
+2. **Unsplash** (premium stock photos): https://unsplash.com/developers → New Application → Access Key. Internet Archive video clips + Openverse/Wikimedia images bina kisi key ke chalte hain.
 
 App ke Settings me paste karke Save karo. Keys sirf localStorage me rehti hain.
 
